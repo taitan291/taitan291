@@ -14,15 +14,15 @@
   <text class="title" x="25" y="35">Top Languages</text>
   <clipPath id="bar"><rect x="25" y="52" width="445" height="10" rx="5"/></clipPath>
   <g clip-path="url(#bar)">
-    <rect x="25.00" y="52" width="233.92" height="10" fill="#dea584"/>
-    <rect x="258.92" y="52" width="80.78" height="10" fill="#3178c6"/>
-    <rect x="339.70" y="52" width="41.28" height="10" fill="#ff3e00"/>
-    <rect x="380.98" y="52" width="22.56" height="10" fill="#00ADD8"/>
-    <rect x="403.54" y="52" width="21.77" height="10" fill="#7e7eff"/>
-    <rect x="425.30" y="52" width="15.44" height="10" fill="#44a51c"/>
-    <rect x="440.75" y="52" width="9.97" height="10" fill="#563d7c"/>
-    <rect x="450.72" y="52" width="5.08" height="10" fill="#239dad"/>
-    <rect x="455.80" y="52" width="14.20" height="10" fill="#8b949e"/>
+    <rect x="25.00" y="52" width="233.94" height="10" fill="#dea584"/>
+    <rect x="258.94" y="52" width="80.78" height="10" fill="#3178c6"/>
+    <rect x="339.72" y="52" width="41.28" height="10" fill="#ff3e00"/>
+    <rect x="381.00" y="52" width="22.56" height="10" fill="#00ADD8"/>
+    <rect x="403.56" y="52" width="21.77" height="10" fill="#7e7eff"/>
+    <rect x="425.33" y="52" width="15.44" height="10" fill="#44a51c"/>
+    <rect x="440.78" y="52" width="9.97" height="10" fill="#563d7c"/>
+    <rect x="450.75" y="52" width="5.08" height="10" fill="#239dad"/>
+    <rect x="455.83" y="52" width="14.17" height="10" fill="#8b949e"/>
   </g>
   <circle cx="30" cy="91" r="5" fill="#dea584"/>
   <text class="name" x="41" y="95">Rust</text>
