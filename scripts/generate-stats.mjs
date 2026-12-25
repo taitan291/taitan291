@@ -190,7 +190,7 @@ const RING =
 
 const PROFILE = [
   ["wm", "hyprland"],
-  ["editor", "neovim, emacs"],
+  ["editor", "neovim"],
   ["shell", "zsh"],
   ["input", "skk"],
 ];
