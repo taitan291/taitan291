@@ -1,3 +1,1 @@
-## Languages
-
-<img src="./generated/languages.svg" alt="Top Languages" />
+<img src="./generated/terminal.svg" width="620" alt="taitan@nixos" />

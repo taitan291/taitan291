@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - scripts/generate-stats.mjs
+      - scripts/glyphs.json
       - .github/workflows/stats.yml
 
 permissions:
