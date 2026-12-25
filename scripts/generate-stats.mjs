@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Generate language statistics for a GitHub profile README.
+// Generate the terminal image for the GitHub profile README.
 //
 // Output (in the directory given as the first argument, default "generated"):
-//   languages.svg  - a "Top Languages" card (light/dark aware)
+//   terminal.svg  - an animated terminal with a profile and the top languages
 //
 // Environment variables:
 //   GITHUB_TOKEN       (required) token used for the GitHub API
@@ -15,62 +15,11 @@
 // Percentages use the same per-language byte counts as GitHub's language bar
 // (REST: GET /repos/{owner}/{repo}/languages, computed by Linguist).
 
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const API = "https://api.github.com";
-const FALLBACK_COLOR = "#8b949e";
-
-// Subset of Linguist's colors. Unknown languages fall back to gray.
-const COLORS = {
-  Rust: "#dea584",
-  Python: "#3572A5",
-  JavaScript: "#f1e05a",
-  TypeScript: "#3178c6",
-  "C++": "#f34b7d",
-  C: "#555555",
-  "C#": "#178600",
-  Java: "#b07219",
-  Kotlin: "#A97BFF",
-  Swift: "#F05138",
-  Go: "#00ADD8",
-  Zig: "#ec915c",
-  Nix: "#7e7eff",
-  Shell: "#89e051",
-  Lua: "#000080",
-  HTML: "#e34c26",
-  CSS: "#563d7c",
-  SCSS: "#c6538c",
-  Vue: "#41b883",
-  Svelte: "#ff3e00",
-  QML: "#44a51c",
-  Typst: "#239dad",
-  TeX: "#3D6117",
-  Haskell: "#5e5086",
-  OCaml: "#ef7a08",
-  Elixir: "#6e4a7e",
-  Ruby: "#701516",
-  PHP: "#4F5D95",
-  Dart: "#00B4AB",
-  Scala: "#c22d40",
-  R: "#198CE7",
-  Perl: "#0298c3",
-  Makefile: "#427819",
-  Dockerfile: "#384d54",
-  PowerShell: "#012456",
-  Batchfile: "#C1F12E",
-  "Vim Script": "#199f4b",
-  "Emacs Lisp": "#c065db",
-  "Jupyter Notebook": "#DA5B0B",
-  GLSL: "#5686a5",
-  WGSL: "#1a5e9a",
-  Verilog: "#b2b7f8",
-  VHDL: "#adb2cb",
-  SystemVerilog: "#DAE1C2",
-  Assembly: "#6E4C13",
-};
-
 export function parseList(value) {
   return (value ?? "")
     .split(",")
@@ -179,7 +128,6 @@ export function summarize(totals, { exclude = [], top = 8 } = {}) {
     name,
     bytes,
     percent: (bytes / total) * 100,
-    color: COLORS[name] ?? FALLBACK_COLOR,
   });
 
   const items = entries.slice(0, top).map(toItem);
@@ -190,7 +138,6 @@ export function summarize(totals, { exclude = [], top = 8 } = {}) {
       name: "Other",
       bytes,
       percent: (bytes / total) * 100,
-      color: FALLBACK_COLOR,
     });
   }
   return { total, items };
@@ -207,67 +154,201 @@ const esc = (s) =>
 
 const fmt = (p) => `${p.toFixed(1)}%`;
 
+// Letter outlines, made by build-glyphs.py. Every letter has the same width.
+const GLYPHS = JSON.parse(
+  readFileSync(new URL("./glyphs.json", import.meta.url), "utf8"),
+);
+const FONT_SIZE = 17;
+const CHAR_W = (GLYPHS.advance / 1000) * FONT_SIZE;
+
+// Catppuccin Mocha. Languages take BAR_COLORS in order of rank.
+const COLOR = {
+  bg: "#1e1e2e",
+  text: "#cdd6f4",
+  dim: "#9399b2",
+  green: "#a6e3a1",
+  blue: "#89b4fa",
+  pink: "#f067a6",
+};
+const BAR_COLORS = [
+  "#fab387",
+  "#89b4fa",
+  "#f38ba8",
+  "#94e2d5",
+  "#cba6f7",
+  "#a6e3a1",
+  "#f9e2af",
+  "#f5c2e7",
+];
+const OTHER_COLOR = "#585b70";
+
+// Traced from the hand-drawn icon.
+const PLANET =
+  "M75 125C74 95 98 67 130 67C170 67 215 92 226 125C236 155 236 180 222 202C210 220 180 224 146 214C110 203 76 165 75 125Z";
+const RING =
+  "M76 125C62 129 58 149 68 161C80 176 110 184 150 184C185 184 215 181 232 177C262 169 282 156 280 142C277 127 250 122 222 127";
+
+const PROFILE = [
+  ["wm", "hyprland"],
+  ["editor", "neovim, emacs"],
+  ["shell", "zsh"],
+  ["input", "skk"],
+];
+const MAX_NAME_LENGTH = 12; // characters that fit in a legend column
+
+function drawText(x, y, string, color, weight = "regular") {
+  const scale = FONT_SIZE / 1000;
+  const paths = [...string]
+    .map((char, i) =>
+      char === " "
+        ? ""
+        : `<path transform="translate(${((i * CHAR_W) / scale).toFixed(0)})" d="${GLYPHS[weight][char] ?? GLYPHS[weight]["?"]}"/>`,
+    )
+    .join("");
+  return `<g fill="${color}" transform="translate(${x.toFixed(1)} ${y}) scale(${scale})">${paths}</g>`;
+}
+
+const shorten = (name) =>
+  name.length > MAX_NAME_LENGTH
+    ? `${name.slice(0, MAX_NAME_LENGTH - 1).trimEnd()}~`
+    : name;
+
 export function renderSvg({ items }) {
-  const W = 640;
-  const PAD = 24;
-  const BAR_W = W - PAD * 2;
-  const BAR_H = 20;
+  const W = 620;
+  const LEFT = 28;
+  const INNER_W = W - LEFT * 2;
+  const TYPED_X = LEFT + CHAR_W * 2;
+  const LINE_H = 28;
+  const INFO_X = 288;
+  const VALUE_X = INFO_X + CHAR_W * 8;
+  const INFO_Y = 84;
+  const LANGS_Y = 258;
+  const BAR_Y = LANGS_Y + 20;
+  const LEGEND_Y = BAR_Y + 42;
   const COLS = 3;
-  const COL_GAP = 28;
-  const COL_W = (BAR_W - COL_GAP * (COLS - 1)) / COLS;
-  const ROW_H = 30;
-  const LEGEND_Y = 82;
+  const COL_GAP = 24;
+  const COL_W = (INNER_W - COL_GAP * (COLS - 1)) / COLS;
 
-  const rows = Math.ceil(items.length / COLS);
-  const H = items.length === 0 ? 70 : LEGEND_Y + (rows - 1) * ROW_H + 24;
-  const summary = items.map((i) => `${i.name} ${fmt(i.percent)}`).join(", ");
+  const legendRows = Math.max(1, Math.ceil(items.length / COLS));
+  const PROMPT_Y = LEGEND_Y + (legendRows - 1) * LINE_H + 42;
+  const H = PROMPT_Y + 26;
 
-  let x = PAD;
+  // Timeline in seconds.
+  const KEY_TIME = 0.09;
+  const TYPE_1 = 0.8;
+  const OUT_1 = TYPE_1 + "fastfetch".length * KEY_TIME + 0.35;
+  const TYPE_2 = OUT_1 + 2.2;
+  const OUT_2 = TYPE_2 + "langs".length * KEY_TIME + 0.35;
+  const END = OUT_2 + 1.1;
+
+  const show = (delay, content) =>
+    `<g class="show" style="animation-delay:${delay.toFixed(2)}s">${content}</g>`;
+  const cursor = (y) =>
+    `<rect x="${TYPED_X.toFixed(1)}" y="${y - 16}" width="${CHAR_W.toFixed(1)}" height="21" fill="${COLOR.text}"/>`;
+  const prompt = (y) =>
+    `<path d="M${LEFT + 1} ${y - 12}l5.5 6.5l-5.5 6.5" fill="none" stroke="${COLOR.green}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+  // A prompt whose command is typed letter by letter from `start`. The cursor
+  // is there from `appear` and goes away when the output starts at `end`.
+  const typed = (command, y, appear, start, end) => {
+    const letters = [...command].map((char, i) =>
+      show(
+        start + (i + 1) * KEY_TIME,
+        drawText(TYPED_X + i * CHAR_W, y, char, COLOR.text),
+      ),
+    );
+    const n = command.length;
+    const move = `move-${command} ${(n * KEY_TIME).toFixed(2)}s steps(${n}) ${start.toFixed(2)}s both`;
+    const visible = `visible ${(end - appear).toFixed(2)}s step-end ${appear.toFixed(2)}s`;
+    return `<style>@keyframes move-${command} { from { transform: none; } to { transform: translateX(${(n * CHAR_W).toFixed(1)}px); } }</style>
+  ${show(appear, prompt(y))}
+  ${letters.join("\n  ")}
+  <g opacity="0" style="animation:${move},${visible}">${cursor(y)}</g>`;
+  };
+
+  const info = [
+    drawText(INFO_X, INFO_Y, "taitan", COLOR.pink, "bold") +
+      drawText(INFO_X + CHAR_W * 6, INFO_Y, "@", COLOR.dim) +
+      drawText(INFO_X + CHAR_W * 7, INFO_Y, "nixos", COLOR.pink, "bold"),
+    ...PROFILE.map(
+      ([key, value], i) =>
+        drawText(INFO_X, INFO_Y + (i + 1) * LINE_H, key, COLOR.blue, "bold") +
+        drawText(VALUE_X, INFO_Y + (i + 1) * LINE_H, value, COLOR.text),
+    ),
+  ]
+    .map((line, i) => show(OUT_1 + i * 0.12, line))
+    .join("\n  ");
+
+  const colorOf = (item, i) =>
+    item.name === "Other" ? OTHER_COLOR : BAR_COLORS[i % BAR_COLORS.length];
+  let x = LEFT;
   const segments = items
-    .map((item) => {
-      const w = (item.percent / 100) * BAR_W;
-      const rect = `<rect x="${x.toFixed(2)}" y="${PAD}" width="${w.toFixed(2)}" height="${BAR_H}" fill="${item.color}"/>`;
+    .map((item, i) => {
+      const w = (item.percent / 100) * INNER_W;
+      const rect = `<rect x="${x.toFixed(2)}" y="${BAR_Y}" width="${w.toFixed(2)}" height="12" fill="${colorOf(item, i)}"/>`;
       x += w;
       return rect;
     })
-    .join("\n    ");
-
+    .join("");
   const legend = items
     .map((item, i) => {
-      const lx = PAD + (i % COLS) * (COL_W + COL_GAP);
-      const ly = LEGEND_Y + Math.floor(i / COLS) * ROW_H;
-      return [
-        `<circle class="dot" cx="${(lx + 6).toFixed(1)}" cy="${ly - 5}" r="5.5" fill="${item.color}"/>`,
-        `<text class="name" x="${(lx + 20).toFixed(1)}" y="${ly}">${esc(item.name)}</text>`,
-        `<text class="pct" x="${(lx + COL_W).toFixed(1)}" y="${ly}" text-anchor="end">${fmt(item.percent)}</text>`,
-      ].join("\n  ");
+      const lx = LEFT + (i % COLS) * (COL_W + COL_GAP);
+      const ly = LEGEND_Y + Math.floor(i / COLS) * LINE_H;
+      const percent = fmt(item.percent);
+      return show(
+        OUT_2 + 0.3 + i * 0.06,
+        `<rect x="${lx.toFixed(1)}" y="${ly - 11}" width="10" height="10" fill="${colorOf(item, i)}"/>` +
+          drawText(lx + CHAR_W * 2, ly, shorten(item.name), COLOR.text) +
+          drawText(
+            lx + COL_W - percent.length * CHAR_W,
+            ly,
+            percent,
+            COLOR.dim,
+          ),
+      );
     })
     .join("\n  ");
-
-  const body =
+  const langs =
     items.length === 0
-      ? `<text class="pct" x="${PAD}" y="41">No language data</text>`
-      : `<clipPath id="bar"><rect x="${PAD}" y="${PAD}" width="${BAR_W}" height="${BAR_H}" rx="6"/></clipPath>
-  <g clip-path="url(#bar)">
-    ${segments}
-  </g>
+      ? show(OUT_2, drawText(LEFT, LEGEND_Y - 14, "no data", COLOR.dim))
+      : `<g class="grow" style="transform-origin:${LEFT}px 0;animation-delay:${OUT_2.toFixed(2)}s">${segments}</g>
   ${legend}`;
 
-  // Colors match assets/*.svg (see scripts/build-assets.py).
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="816" height="${Math.round((H * 816) / W)}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="title">
-  <title id="title">Top Languages: ${esc(summary)}</title>
+  const label = [
+    "taitan@nixos",
+    ...PROFILE.map(([key, value]) => `${key}: ${value}`),
+    `langs: ${items.map((i) => `${i.name} ${fmt(i.percent)}`).join(", ")}`,
+  ].join(" / ");
+
+  // Without animation (reduced motion) the image shows the finished screen.
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="title">
+  <title id="title">${esc(label)}</title>
   <style>
-    :root { --bg: #ffffff; --border: #e2e2db; --text: #17171a; --muted: #64646c; }
-    @media (prefers-color-scheme: dark) {
-      :root { --bg: #131317; --border: #34343c; --text: #ededf0; --muted: #9c9ca6; }
-    }
-    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 15px; }
-    .name { font-weight: 600; fill: var(--text); }
-    .pct { fill: var(--muted); }
-    .dot { stroke: var(--muted); stroke-width: 0.75; }
+    .show { animation: show 0.01s both; }
+    .grow { animation: grow 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+    .draw { stroke-dasharray: 1; animation: draw 1.1s ease-in-out ${OUT_1.toFixed(2)}s both; }
+    .ring { animation-delay: ${(OUT_1 + 0.8).toFixed(2)}s; }
+    .blink { animation: blink 1.1s step-end infinite; }
+    .moon { offset-path: path("${RING}"); offset-distance: 62%; animation: orbit 7s ease-in-out ${END.toFixed(2)}s infinite both; }
+    @keyframes show { from { opacity: 0; } }
+    @keyframes grow { from { transform: scaleX(0); } }
+    @keyframes draw { from { stroke-dashoffset: 1; opacity: 0; } 1% { opacity: 1; } to { stroke-dashoffset: 0; } }
+    @keyframes visible { from { opacity: 1; } to { opacity: 0; } }
+    @keyframes blink { 50% { opacity: 0; } }
+    @keyframes orbit { 0% { offset-distance: 0%; opacity: 0; } 8%, 72% { opacity: 1; } 80%, 100% { offset-distance: 100%; opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
   </style>
-  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="10" fill="var(--bg)" stroke="var(--border)"/>
-  ${body}
+  <rect width="${W}" height="${H}" rx="12" fill="${COLOR.bg}"/>
+  ${typed("fastfetch", 41, 0, TYPE_1, OUT_1)}
+  <g transform="translate(-17 9) scale(0.9)" fill="none" stroke="${COLOR.text}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path class="draw" pathLength="1" d="${PLANET}"/>
+    <path class="draw ring" pathLength="1" d="${RING}"/>
+    <circle class="moon" r="7" fill="${COLOR.pink}" stroke="none"/>
+  </g>
+  ${info}
+  ${typed("langs", LANGS_Y, OUT_1 + 1.0, TYPE_2, OUT_2)}
+  ${langs}
+  ${show(END, prompt(PROMPT_Y) + `<g class="blink">${cursor(PROMPT_Y)}</g>`)}
 </svg>
 `;
 }
@@ -296,7 +377,7 @@ async function main() {
   });
 
   await mkdir(outDir, { recursive: true });
-  await writeFile(`${outDir}/languages.svg`, renderSvg(stats));
+  await writeFile(`${outDir}/terminal.svg`, renderSvg(stats));
 
   for (const item of stats.items) console.log(`${item.name}: ${fmt(item.percent)}`);
 }
