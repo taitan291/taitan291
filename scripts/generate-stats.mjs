@@ -208,22 +208,25 @@ const esc = (s) =>
 const fmt = (p) => `${p.toFixed(1)}%`;
 
 export function renderSvg({ items }) {
-  const W = 495;
-  const PAD = 25;
+  const W = 640;
+  const PAD = 24;
   const BAR_W = W - PAD * 2;
-  const COL_W = 230;
-  const ROW_H = 25;
-  const LEGEND_Y = 95;
+  const BAR_H = 20;
+  const COLS = 3;
+  const COL_GAP = 28;
+  const COL_W = (BAR_W - COL_GAP * (COLS - 1)) / COLS;
+  const ROW_H = 30;
+  const LEGEND_Y = 82;
 
-  const rows = Math.ceil(items.length / 2);
-  const H = items.length === 0 ? 90 : LEGEND_Y + rows * ROW_H + 5;
+  const rows = Math.ceil(items.length / COLS);
+  const H = items.length === 0 ? 70 : LEGEND_Y + (rows - 1) * ROW_H + 24;
   const summary = items.map((i) => `${i.name} ${fmt(i.percent)}`).join(", ");
 
   let x = PAD;
   const segments = items
     .map((item) => {
       const w = (item.percent / 100) * BAR_W;
-      const rect = `<rect x="${x.toFixed(2)}" y="52" width="${w.toFixed(2)}" height="10" fill="${item.color}"/>`;
+      const rect = `<rect x="${x.toFixed(2)}" y="${PAD}" width="${w.toFixed(2)}" height="${BAR_H}" fill="${item.color}"/>`;
       x += w;
       return rect;
     })
@@ -231,39 +234,39 @@ export function renderSvg({ items }) {
 
   const legend = items
     .map((item, i) => {
-      const lx = PAD + (i % 2) * COL_W;
-      const ly = LEGEND_Y + Math.floor(i / 2) * ROW_H;
+      const lx = PAD + (i % COLS) * (COL_W + COL_GAP);
+      const ly = LEGEND_Y + Math.floor(i / COLS) * ROW_H;
       return [
-        `<circle cx="${lx + 5}" cy="${ly - 4}" r="5" fill="${item.color}"/>`,
-        `<text class="name" x="${lx + 16}" y="${ly}">${esc(item.name)}</text>`,
-        `<text class="pct" x="${lx + COL_W - 30}" y="${ly}" text-anchor="end">${fmt(item.percent)}</text>`,
+        `<circle class="dot" cx="${(lx + 6).toFixed(1)}" cy="${ly - 5}" r="5.5" fill="${item.color}"/>`,
+        `<text class="name" x="${(lx + 20).toFixed(1)}" y="${ly}">${esc(item.name)}</text>`,
+        `<text class="pct" x="${(lx + COL_W).toFixed(1)}" y="${ly}" text-anchor="end">${fmt(item.percent)}</text>`,
       ].join("\n  ");
     })
     .join("\n  ");
 
   const body =
     items.length === 0
-      ? `<text class="pct" x="${PAD}" y="70">No language data</text>`
-      : `<clipPath id="bar"><rect x="${PAD}" y="52" width="${BAR_W}" height="10" rx="5"/></clipPath>
+      ? `<text class="pct" x="${PAD}" y="41">No language data</text>`
+      : `<clipPath id="bar"><rect x="${PAD}" y="${PAD}" width="${BAR_W}" height="${BAR_H}" rx="6"/></clipPath>
   <g clip-path="url(#bar)">
     ${segments}
   </g>
   ${legend}`;
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="title">
+  // Colors match assets/*.svg (see scripts/build-assets.py).
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="816" height="${Math.round((H * 816) / W)}" viewBox="0 0 ${W} ${H}" role="img" aria-labelledby="title">
   <title id="title">Top Languages: ${esc(summary)}</title>
   <style>
-    :root { --bg: #ffffff; --border: #d0d7de; --text: #1f2328; --muted: #656d76; }
+    :root { --bg: #ffffff; --border: #e2e2db; --text: #17171a; --muted: #64646c; }
     @media (prefers-color-scheme: dark) {
-      :root { --bg: #0d1117; --border: #30363d; --text: #e6edf3; --muted: #8d96a0; }
+      :root { --bg: #131317; --border: #34343c; --text: #ededf0; --muted: #9c9ca6; }
     }
-    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-    .title { font-size: 18px; font-weight: 600; fill: var(--text); }
-    .name { font-size: 13px; fill: var(--text); }
-    .pct { font-size: 13px; fill: var(--muted); }
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 15px; }
+    .name { font-weight: 600; fill: var(--text); }
+    .pct { fill: var(--muted); }
+    .dot { stroke: var(--muted); stroke-width: 0.75; }
   </style>
-  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="6" fill="var(--bg)" stroke="var(--border)"/>
-  <text class="title" x="${PAD}" y="35">Top Languages</text>
+  <rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="10" fill="var(--bg)" stroke="var(--border)"/>
   ${body}
 </svg>
 `;
